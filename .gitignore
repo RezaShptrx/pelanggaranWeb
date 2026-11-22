@@ -1,0 +1,51 @@
+# ==============================================================================
+# SKORKITA - .gitignore
+# Hanya melacak source code web aplikasi. Mengabaikan file sistem, cache, dan upload.
+# ==============================================================================
+
+# Direktori Upload & Media Pengguna (Hanya pertahankan .gitkeep)
+foto_siswa/*
+!foto_siswa/.gitkeep
+dokumen/*
+!dokumen/.gitkeep
+
+# File Sistem Operasi & Direktori Metadata
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Thumbs.db:encryptable
+desktop.ini
+
+# File & Direktori Editor / IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*~
+
+# File Log & Cache Runtime
+*.log
+error_log
+*.tmp
+*.bak
+*.cache
+
+# AI & Developer Scratch Caches
+graphify-out/
+scratch/
+.gemini/
+
+# File Konfigurasi Lingkungan Lokal
+.env
+.env.*
+!.env.example
+
