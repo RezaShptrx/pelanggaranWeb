@@ -12,18 +12,13 @@ if (isset($_SESSION["siswa"])) {
     exit;
 }
 
-<<<<<<< HEAD
 if (!isset($_POST["tanggal"]) && !isset($_GET["tanggal"])) {
-=======
-if (!isset($_POST["tanggal"])) {
->>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
     echo "Pilih tanggal terlebih dahulu.";
     exit;
 }
 
 require './functions.php';
 
-<<<<<<< HEAD
 $raw_tgl = trim($_POST["tanggal"] ?? ($_GET["tanggal"] ?? ""));
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_tgl)) {
     echo "Format tanggal tidak valid. Harus YYYY-MM-DD.";
@@ -34,20 +29,13 @@ $clean_tgl = mysqli_real_escape_string($conn, $tgl_plgr);
 
 header("X-Frame-Options: SAMEORIGIN");
 
-=======
->>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 // Include DomPDF autoloader
 require_once 'dompdf/autoload.inc.php';
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
-<<<<<<< HEAD
 $plgr_siswa = query("SELECT * FROM pelanggaran_siswa WHERE DATE(waktu_pelanggaran) = '$clean_tgl' OR waktu_pelanggaran LIKE '$clean_tgl%' ORDER BY waktu_pelanggaran ASC");
-=======
-$tgl_plgr = $_POST["tanggal"];
-$plgr_siswa = query("SELECT * FROM pelanggaran_siswa WHERE waktu_pelanggaran = '$tgl_plgr'");
->>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 
 if (empty($plgr_siswa)) {
     echo "Tidak ada data pelanggaran pada tanggal tersebut.";
@@ -221,13 +209,8 @@ $dompdf->setPaper('A4', 'portrait');
 // Render PDF
 $dompdf->render();
 
-<<<<<<< HEAD
 // Stream PDF to browser (Attachment => true forces download, Attachment => false previews inline)
 $download = isset($_GET["download"]) || isset($_POST["download"]);
 $dompdf->stream("Laporan_Pelanggaran_" . str_replace(" ", "_", $tanggal_format) . ".pdf", array("Attachment" => $download));
-=======
-// Stream PDF to browser
-$dompdf->stream("Laporan_Pelanggaran_" . str_replace(" ", "_", $tanggal_format) . ".pdf", array("Attachment" => true));
->>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 exit;
 ?>

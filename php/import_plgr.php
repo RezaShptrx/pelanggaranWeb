@@ -1,24 +1,17 @@
 <?php
 session_start();
-<<<<<<< HEAD
 require 'functions.php';
 
-=======
->>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 if (!isset($_SESSION["login"])) {
     header('Location: ./login.php');
     exit;
 }
 
-<<<<<<< HEAD
 if (!can_manage_ketentuan()) {
     header('Location: ./ktnpelanggaran.php');
     exit;
 }
 
-=======
-require 'functions.php';
->>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 require 'SimpleXLSX.php';
 
 if (isset($_POST["upload"])) {
