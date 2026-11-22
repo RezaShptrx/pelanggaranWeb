@@ -1,4 +1,5 @@
 <?php
+<<<<<<< HEAD
 session_start();
 require '../functions.php';
 
@@ -33,4 +34,31 @@ if (hapus_prestasi($id_prestasi, $id_siswa) > 0) {
         alert('Data prestasi gagal dihapus!');
         document.location.href = '../data_siswa.php?id=' + " . intval($id_siswa) . ";
     </script>";
+=======
+require '../functions.php';
+
+$id_prestasi = $_GET["id_prestasi"];
+$id_siswa = $_GET["id_siswa"];
+
+if (!$id_prestasi) {
+    return header("Location: ../data_siswa.php?id=" . $id_siswa);
+}
+
+if (hapus_prestasi($id_prestasi, $id_siswa) > 0) {
+    echo "
+        <script>
+            alert('Data berhasil dihapus!')
+            // redirect versi javascript
+            document.location.href = '../data_siswa.php?id=' + $id_siswa;
+            </script>
+            ";
+} else {
+    echo "
+            <script>
+            alert('Data gagal dihapus!')
+            // redirect versi javascript
+            document.location.href = '../data_siswa.php?id=' + $id_siswa;
+        </script>
+        ";
+>>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 }

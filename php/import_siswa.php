@@ -1,17 +1,24 @@
 <?php
 session_start();
+<<<<<<< HEAD
 require 'functions.php';
 
+=======
+>>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 if (!isset($_SESSION["login"])) {
     header('Location: ./login.php');
     exit;
 }
 
+<<<<<<< HEAD
 if (!can_manage_siswa()) {
     header('Location: ./siswa.php');
     exit;
 }
 
+=======
+require 'functions.php';
+>>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 require 'SimpleXLSX.php';
 
 if (isset($_POST["upload"])) {
@@ -72,7 +79,11 @@ if (isset($_POST["upload"])) {
                         continue; // Lewati jika NIS sudah ada
                     }
 
+<<<<<<< HEAD
                     $query = "INSERT INTO siswa (`id_kelas`, `id_jurusan`, `nis`, `nama_siswa`, `email`, `jmlh_poin`, `role`, `foto`, `password`) VALUES ('$kelas', '$jurusan', '$nis', '$nama', '$email', '10', '$role', NULL, '$nis')";
+=======
+                    $query = "INSERT INTO siswa (`id_kelas`, `id_jurusan`, `nis`, `nama_siswa`, `email`, `jmlh_poin`, `role`, `foto`, `password`) VALUES ('$kelas', '$jurusan', '$nis', '$nama', '$email', '100', '$role', NULL, '$nis')";
+>>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
                     
                     if(mysqli_query($conn, $query)) {
                         $berhasil++;

@@ -1,4 +1,5 @@
 <?php
+<<<<<<< HEAD
 session_start();
 require '../functions.php';
 
@@ -34,4 +35,32 @@ if (hapus_plgrSiswa($id_plgr) > 0) {
         alert('Data pelanggaran gagal dihapus!');
         document.location.href = '$redirect_to';
     </script>";
+=======
+require '../functions.php';
+
+$id_plgr = $_GET["id_plgr"];
+$id_siswa = $_GET["id_siswa"];
+$poin = $_GET["poin"];
+
+if (!$id_plgr) {
+    return header("Location: ../data_siswa.php?id=" . $id_siswa);
+}
+
+if (hapus_plgrSiswa($id_plgr, $id_siswa, $poin) > 0) {
+    echo "
+        <script>
+            alert('Data berhasil dihapus!')
+            // redirect versi javascript
+            document.location.href = '../data_siswa.php?id=' + $id_siswa;
+            </script>
+            ";
+} else {
+    echo "
+            <script>
+            alert('Data gagal dihapus!')
+            // redirect versi javascript
+            document.location.href = '../data_siswa.php?id=' + $id_siswa;
+        </script>
+        ";
+>>>>>>> 2d0f4ddad2d2b2f3a5817e88eb80c285213831aa
 }
