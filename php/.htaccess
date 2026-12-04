@@ -1,0 +1,12 @@
+Options -Indexes
+
+# Blokir akses langsung ke library internal dan file helper
+<Files "functions.php">
+    Require all denied
+</Files>
+
+<FilesMatch "^SimpleXLSX(Gen)?\.php$">
+    Require all denied
+</FilesMatch>
+
+RedirectMatch 403 ^(.*/)?php/dompdf/.*$

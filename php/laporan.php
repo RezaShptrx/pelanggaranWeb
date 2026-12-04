@@ -277,8 +277,8 @@ $plgr_siswa = query("SELECT * FROM pelanggaran_siswa WHERE DATE(waktu_pelanggara
                                     </td>
                                     <td class="py-3.5 px-6">
                                         <?php 
-                                        $id_pelanggaran = $plgr["id_pelanggaran"];
-                                        $pelanggaran_items = query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran in ($id_pelanggaran)");
+                                        $clean_ids = preg_replace('/[^0-9,]/', '', (string)$plgr["id_pelanggaran"]);
+                                        $pelanggaran_items = !empty($clean_ids) ? query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran IN ($clean_ids)") : [];
                                         ?>
                                         <ul class="space-y-1">
                                             <?php foreach ($pelanggaran_items as $data) : ?>
@@ -340,8 +340,8 @@ $plgr_siswa = query("SELECT * FROM pelanggaran_siswa WHERE DATE(waktu_pelanggara
                                 <?= htmlspecialchars($nama_data["nama_siswa"] ?? 'Siswa'); ?>
                             </a>
                             <?php 
-                            $id_pelanggaran = $plgr["id_pelanggaran"];
-                            $pelanggaran_items = query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran in ($id_pelanggaran)");
+                            $clean_ids = preg_replace('/[^0-9,]/', '', (string)$plgr["id_pelanggaran"]);
+                            $pelanggaran_items = !empty($clean_ids) ? query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran IN ($clean_ids)") : [];
                             ?>
                             <ul class="space-y-1 text-xs">
                                 <?php foreach ($pelanggaran_items as $data) : ?>

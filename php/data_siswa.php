@@ -50,6 +50,13 @@ $can_add_prestasi = can_add_prestasi();
 $can_delete_records = can_delete_pelanggaran();
 
 $id = isset($_GET["id"]) ? intval($_GET["id"]) : 0;
+if (isset($_SESSION["siswa"])) {
+    $own_id = intval($_SESSION["id_siswa"] ?? 0);
+    if ($id !== $own_id) {
+        header("Location: ./data_siswa.php?id=" . $own_id);
+        exit;
+    }
+}
 if ($id <= 0) {
     header("Location: ./siswa.php");
     exit;
@@ -329,7 +336,11 @@ if ($jmlh_poin >= 10) {
                                 <div class="flex items-center justify-between">
                                     <span class="font-bold text-slate-900 text-sm truncate"><?= htmlspecialchars($ortu["nama_orang_tua"]); ?></span>
                                     <?php if ($ortu["nomor_whatsapp"] !== '-' && !empty($ortu["nomor_whatsapp"])) : ?>
-                                        <a href="https://wa.me/<?= preg_replace('/[^0-9]/', '', $ortu["nomor_whatsapp"]); ?>" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold transition-colors">
+                                        <?php
+                                        $wa_num = preg_replace('/[^0-9]/', '', $ortu["nomor_whatsapp"]);
+                                        $wa_num = preg_replace('/^0/', '62', $wa_num);
+                                        ?>
+                                        <a href="https://wa.me/<?= htmlspecialchars($wa_num); ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold transition-colors">
                                             <i class="bi bi-whatsapp"></i> Chat
                                         </a>
                                     <?php endif; ?>
@@ -393,7 +404,8 @@ if ($jmlh_poin >= 10) {
                         <?php if (!empty($prestasi_siswa)) : ?>
                             <?php foreach ($prestasi_siswa as $prestasi) : ?>
                                 <?php 
-                                $det_q = mysqli_query($conn, "SELECT det_prestasi, poin_prestasi FROM ket_prestasi WHERE id_prestasi = " . intval($prestasi["id_prestasi"]))->fetch_assoc();
+                                $det_res = mysqli_query($conn, "SELECT det_prestasi, poin_prestasi FROM ket_prestasi WHERE id_prestasi = " . intval($prestasi["id_prestasi"]));
+                                $det_q = $det_res ? $det_res->fetch_assoc() : null;
                                 $det_text = $det_q ? $det_q["det_prestasi"] : "Prestasi Siswa";
                                 $poin_bonus = $det_q ? $det_q["poin_prestasi"] : "0";
                                 ?>

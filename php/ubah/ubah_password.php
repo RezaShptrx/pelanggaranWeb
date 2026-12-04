@@ -34,5 +34,9 @@ if (isset($_POST["ganti"])) {
             document.location.href = '../../index.php';
         </script>";
     }
+    exit;
 }
+
+header("Location: ../../index.php");
+exit;
 ?>

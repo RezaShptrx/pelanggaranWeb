@@ -22,21 +22,25 @@ $ktnprestasi = query("SELECT * FROM ket_prestasi");
 // Pagination Pelanggaran
 $batas = 25;
 $halaman = isset($_GET["halaman"]) ? (int)$_GET["halaman"] : 1;
+if ($halaman < 1) $halaman = 1;
 $halaman_awal = ($halaman > 1) ? ($halaman * $batas) - $batas : 0;
 $previous = $halaman - 1;
 $next = $halaman + 1;
 $jumlah_data = count($ktnpelanggaran);
 $total_halaman = ceil($jumlah_data / $batas);
+if ($total_halaman < 1) $total_halaman = 1;
 $data_kntplgr = query("SELECT * FROM ket_pelanggaran ORDER BY poin_pelanggaran LIMIT $halaman_awal, $batas");
 
 // Pagination Prestasi
 $batas_prestasi = 25;
 $halaman_prestasi = isset($_GET["halaman_prestasi"]) ? (int)$_GET["halaman_prestasi"] : 1;
+if ($halaman_prestasi < 1) $halaman_prestasi = 1;
 $halaman_awal_prestasi = ($halaman_prestasi > 1) ? ($halaman_prestasi * $batas_prestasi) - $batas_prestasi : 0;
 $previous_prestasi = $halaman_prestasi - 1;
 $next_prestasi = $halaman_prestasi + 1;
 $jumlah_data_prestasi = count($ktnprestasi);
 $total_halaman_prestasi = ceil($jumlah_data_prestasi / $batas_prestasi);
+if ($total_halaman_prestasi < 1) $total_halaman_prestasi = 1;
 $data_ktnprestasi = query("SELECT * FROM ket_prestasi ORDER BY poin_prestasi DESC LIMIT $halaman_awal_prestasi, $batas_prestasi");
 
 // Default tab aktif

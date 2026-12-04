@@ -4639,7 +4639,7 @@ CREATE TABLE `siswa_do` (
   `jmlh_poin` int NOT NULL DEFAULT '0',
   `alasan` varchar(255) DEFAULT 'Poin mencapai 0 (Drop Out)',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `siswa_do`

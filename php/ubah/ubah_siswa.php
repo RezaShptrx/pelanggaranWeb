@@ -113,7 +113,7 @@ if (isset($_POST["ubah"])) {
                 <a href="../siswa.php" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white transition-colors">
                     Data Siswa
                 </a>
-                <a href="../guru.php" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors <?= $guru; ?>">
+                <a href="../guru.php" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors <?= can_view_guru() ? '' : 'hidden'; ?>">
                     Data Guru
                 </a>
                 <a href="../ktnpelanggaran.php" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors">
@@ -161,7 +161,7 @@ if (isset($_POST["ubah"])) {
             </div>
             <a href="../../index.php" class="block px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50">Beranda</a>
             <a href="../siswa.php" class="block px-3 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Data Siswa</a>
-            <a href="../guru.php" class="block px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 <?= $guru; ?>">Data Guru</a>
+            <a href="../guru.php" class="block px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 <?= can_view_guru() ? '' : 'hidden'; ?>">Data Guru</a>
             <a href="../ktnpelanggaran.php" class="block px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50">Ketentuan</a>
             <a href="../laporan.php" class="block px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50">Rekap Laporan</a>
             <div class="border-t border-slate-100 pt-2">
@@ -210,8 +210,8 @@ if (isset($_POST["ubah"])) {
 
                 <div class="p-6 sm:p-8">
                     <form action="" method="post" enctype="multipart/form-data" class="space-y-6">
-                        <input type="hidden" name="id" value="<?= $siswa["id_siswa"]; ?>">
-                        <input type="hidden" name="fotoLama" value="<?= $siswa["foto"]; ?>">
+                        <input type="hidden" name="id" value="<?= intval($siswa["id_siswa"]); ?>">
+                        <input type="hidden" name="fotoLama" value="<?= htmlspecialchars($siswa["foto"] ?? ''); ?>">
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <!-- Tingkat Kelas -->
@@ -255,7 +255,7 @@ if (isset($_POST["ubah"])) {
                         <!-- Email -->
                         <div>
                             <label for="email" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Alamat Email</label>
-                            <input type="email" id="email" name="email" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 outline-none transition-all" required autocomplete="off" value="<?= htmlspecialchars($siswa["email"]); ?>" placeholder="email@smkn12jakarta.sch.id">
+                            <input type="email" id="email" name="email" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 outline-none transition-all" required autocomplete="off" value="<?= htmlspecialchars($siswa["email"] ?? ''); ?>" placeholder="email@smkn12jakarta.sch.id">
                         </div>
 
                         <div class="pt-4 border-t border-slate-100">
@@ -264,11 +264,11 @@ if (isset($_POST["ubah"])) {
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                 <div>
                                     <label for="nama_orang_tua" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Nama Orang Tua / Wali</label>
-                                    <input type="text" id="nama_orang_tua" name="nama_orang_tua" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 outline-none transition-all font-medium" required autocomplete="off" value="<?= htmlspecialchars($ot["nama_orang_tua"]); ?>" placeholder="Nama lengkap orang tua...">
+                                    <input type="text" id="nama_orang_tua" name="nama_orang_tua" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 outline-none transition-all font-medium" required autocomplete="off" value="<?= htmlspecialchars($ot["nama_orang_tua"] ?? ''); ?>" placeholder="Nama lengkap orang tua...">
                                 </div>
                                 <div>
                                     <label for="nomor_whatsapp" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">No. WhatsApp Wali</label>
-                                    <input type="text" id="nomor_whatsapp" name="nomor_whatsapp" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 outline-none transition-all font-mono" required autocomplete="off" value="<?= htmlspecialchars($ot["nomor_whatsapp"]); ?>" placeholder="Contoh: 081234567890">
+                                    <input type="text" id="nomor_whatsapp" name="nomor_whatsapp" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 outline-none transition-all font-mono" required autocomplete="off" value="<?= htmlspecialchars($ot["nomor_whatsapp"] ?? ''); ?>" placeholder="Contoh: 081234567890">
                                 </div>
                             </div>
                         </div>

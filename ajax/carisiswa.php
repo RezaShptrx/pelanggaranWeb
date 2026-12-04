@@ -1,13 +1,18 @@
 <?php
 session_start();
 
+require '../php/functions.php';
+
+if (!isset($_SESSION["login"]) || isset($_SESSION["siswa"])) {
+    http_response_code(403);
+    exit;
+}
+
 if (isset($_SESSION["osis"])) {
     $osis = 'hidden';
 } else {
     $osis = "";
 }
-
-require '../php/functions.php';
 
 $batas = 50;
 $halaman = isset($_GET["halaman"]) ? (int)$_GET["halaman"] : 1;

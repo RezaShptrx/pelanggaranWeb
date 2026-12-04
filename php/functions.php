@@ -2,11 +2,96 @@
 // Set timezone
 date_default_timezone_set('Asia/Jakarta');
 
-// Koneksi ke database
-$conn = mysqli_connect("localhost", "root", "root", "db_skorkita_development");
+/**
+ * Muat variabel lingkungan dari file .env di root proyek (jika ada)
+ */
+function load_env_file($envPath)
+{
+    if (!is_file($envPath) || !is_readable($envPath)) {
+        return;
+    }
+    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if ($lines === false) {
+        return;
+    }
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
+            continue;
+        }
+        [$name, $value] = explode('=', $line, 2);
+        $name = trim($name);
+        $value = trim($value);
+        if ($value !== '' && (($value[0] === '"' && substr($value, -1) === '"') || ($value[0] === "'" && substr($value, -1) === "'"))) {
+            $value = substr($value, 1, -1);
+        }
+        if ($name !== '' && getenv($name) === false && !isset($_ENV[$name])) {
+            putenv("$name=$value");
+            $_ENV[$name] = $value;
+        }
+    }
+}
 
-if (!$conn) {
-    die("Koneksi database gagal: " . mysqli_connect_error());
+function env_val($key, $default = '')
+{
+    $val = getenv($key);
+    if ($val !== false) {
+        return $val;
+    }
+    return $_ENV[$key] ?? $default;
+}
+
+load_env_file(dirname(__DIR__) . '/.env');
+
+$appDebug = filter_var(env_val('APP_DEBUG', 'false'), FILTER_VALIDATE_BOOLEAN);
+if (!$appDebug) {
+    ini_set('display_errors', '0');
+    error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
+}
+
+// Koneksi ke database
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+try {
+    $dbHost = env_val('DB_HOST', 'localhost');
+    $dbUser = env_val('DB_USER', 'root');
+    $dbPass = env_val('DB_PASS', '');
+    $dbName = env_val('DB_NAME', 'db_skorkita_development');
+    $dbPort = intval(env_val('DB_PORT', '3306')) ?: 3306;
+
+    $conn = mysqli_connect($dbHost, $dbUser, $dbPass, $dbName, $dbPort);
+    mysqli_set_charset($conn, 'utf8mb4');
+} catch (mysqli_sql_exception $e) {
+    error_log('SKORKITA DB connection error: ' . $e->getMessage());
+    http_response_code(500);
+    if ($appDebug) {
+        die('Koneksi database gagal: ' . htmlspecialchars($e->getMessage()));
+    }
+    die('Sistem sedang mengalami gangguan koneksi database. Silakan hubungi administrator.');
+}
+
+/**
+ * Kunci rahasia aplikasi untuk tanda tangan cookie Remember Me
+ */
+function get_app_secret()
+{
+    $key = env_val('APP_KEY', '');
+    if ($key !== '' && $key !== 'ganti_dengan_random_secret_key_minimal_32_karakter_acak') {
+        return $key;
+    }
+    return hash('sha256', __FILE__ . '|' . env_val('DB_NAME', 'db_skorkita_development') . '|' . php_uname('n'));
+}
+
+function make_remember_token($id, $identifier)
+{
+    return hash_hmac('sha256', intval($id) . '|' . trim((string)$identifier), get_app_secret());
+}
+
+function verify_remember_token($id, $identifier, $token)
+{
+    if (empty($token) || !is_string($token)) {
+        return false;
+    }
+    return hash_equals(make_remember_token($id, $identifier), $token);
 }
 
 /**
@@ -276,7 +361,7 @@ function lapor($data, $pelapor)
 
     $id_pelanggar = intval($data["nama"]);
     $waktu_pelanggaran = date("Y-m-d H:i:s");
-    $pelapor_clean = mysqli_real_escape_string($conn, trim($pelapor));
+    $pelapor_clean = trim((string)$pelapor);
 
     $plgr_ids = array_map('intval', (array)$data["pelanggaran"]);
     $plgr_ids = array_filter($plgr_ids, fn($val) => $val > 0);
@@ -415,9 +500,10 @@ function tambah_siswa($data)
 
     $default_poin = 10;
     $nama_clean = ucwords(strtolower($nama));
+    $hashed_password = password_hash($nis, PASSWORD_DEFAULT);
 
     $stmt_ins = mysqli_prepare($conn, "INSERT INTO siswa (`id_kelas`, `id_jurusan`, `nis`, `nama_siswa`, `email`, `jmlh_poin`, `role`, `foto`, `password`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    mysqli_stmt_bind_param($stmt_ins, "iisssisss", $kelas, $jurusan, $nis, $nama_clean, $email, $default_poin, $role, $foto, $nis);
+    mysqli_stmt_bind_param($stmt_ins, "iisssisss", $kelas, $jurusan, $nis, $nama_clean, $email, $default_poin, $role, $foto, $hashed_password);
     mysqli_stmt_execute($stmt_ins);
     $affected = mysqli_stmt_affected_rows($stmt_ins);
     $inserted_id = mysqli_insert_id($conn);
@@ -688,6 +774,11 @@ function hapus_siswa($id)
     mysqli_stmt_execute($stmt3);
     mysqli_stmt_close($stmt3);
 
+    $stmt4 = mysqli_prepare($conn, "DELETE FROM prestasi WHERE id_siswa = ?");
+    mysqli_stmt_bind_param($stmt4, "i", $id);
+    mysqli_stmt_execute($stmt4);
+    mysqli_stmt_close($stmt4);
+
     $stmt = mysqli_prepare($conn, "DELETE FROM siswa WHERE id_siswa = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
@@ -713,16 +804,20 @@ function ubah_plgr($data)
     $det_plgr = ucfirst(trim($data["det_plgr"] ?? ""));
     $poin = intval($data["poin"] ?? 0);
 
-    if ($id <= 0 || empty($det_plgr)) {
+    if ($id <= 0 || empty($det_plgr) || $poin <= 0) {
         return 0;
     }
 
-    $stmt = mysqli_prepare($conn, "UPDATE ket_pelanggaran SET jenis_pelanggaran = ?, det_pelanggaran = ?, poin_pelanggaran = ? WHERE id_pelanggaran = ?");
-    mysqli_stmt_bind_param($stmt, "ssii", $jenis_plgr, $det_plgr, $poin, $id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-
-    return mysqli_errno($conn) === 0 ? 1 : 0;
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE ket_pelanggaran SET jenis_pelanggaran = ?, det_pelanggaran = ?, poin_pelanggaran = ? WHERE id_pelanggaran = ?");
+        mysqli_stmt_bind_param($stmt, "ssii", $jenis_plgr, $det_plgr, $poin, $id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+        return 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('ubah_plgr error: ' . $e->getMessage());
+        return 0;
+    }
 }
 
 /**
@@ -740,16 +835,43 @@ function ubah_ketprestasi($data)
     $det_prestasi = ucfirst(trim($data["det_prestasi"] ?? ""));
     $poin = intval($data["poin"] ?? 0);
 
-    if ($id <= 0 || empty($det_prestasi)) {
+    if ($id <= 0 || empty($det_prestasi) || $poin <= 0) {
         return 0;
     }
 
-    $stmt = mysqli_prepare($conn, "UPDATE ket_prestasi SET det_prestasi = ?, poin_prestasi = ? WHERE id_prestasi = ?");
-    mysqli_stmt_bind_param($stmt, "sii", $det_prestasi, $poin, $id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE ket_prestasi SET det_prestasi = ?, poin_prestasi = ? WHERE id_prestasi = ?");
+        mysqli_stmt_bind_param($stmt, "sii", $det_prestasi, $poin, $id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+        return 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('ubah_ketprestasi error: ' . $e->getMessage());
+        return 0;
+    }
+}
 
-    return mysqli_errno($conn) === 0 ? 1 : 0;
+/**
+ * Validasi gambar yang diunggah (ekstensi, ukuran, dan MIME type)
+ */
+function validate_uploaded_image($tmpName, $origName, $size, $maxBytes = 5242880)
+{
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+        return [false, 'Format file tidak didukung! Gunakan jpg, jpeg, png, atau webp.'];
+    }
+    if ($size <= 0 || $size > $maxBytes) {
+        return [false, 'Ukuran file gambar maksimal 5MB!'];
+    }
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($finfo, $tmpName);
+        finfo_close($finfo);
+        if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return [false, 'Format MIME file gambar tidak valid!'];
+        }
+    }
+    return [true, $ext];
 }
 
 /**
@@ -770,18 +892,22 @@ function ubah_carousel()
             @mkdir($targetDir, 0755, true);
         }
 
-        $count = count($_FILES["foto"]["name"]);
+        $count = min(5, count($_FILES["foto"]["name"]));
         for ($i = 0; $i < $count; $i++) {
+            if (($_FILES["foto"]["error"][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                continue;
+            }
             $name = $_FILES["foto"]["name"][$i];
             $tmp = $_FILES["foto"]["tmp_name"][$i];
-            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            $size = $_FILES["foto"]["size"][$i] ?? 0;
 
-            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                echo "<script>alert('Format foto carousel tidak didukung!');</script>";
+            [$ok, $info] = validate_uploaded_image($tmp, $name, $size);
+            if (!$ok) {
+                echo "<script>alert(" . json_encode($info) . ");</script>";
                 return 0;
             }
 
-            $safe_name = 'carousel_' . bin2hex(random_bytes(8)) . '.' . $ext;
+            $safe_name = 'carousel_' . bin2hex(random_bytes(8)) . '.' . $info;
             if (move_uploaded_file($tmp, $targetDir . $safe_name)) {
                 $namaFoto[] = $safe_name;
             }
@@ -818,18 +944,22 @@ function ubah_fotoIndex()
             @mkdir($targetDir, 0755, true);
         }
 
-        $count = count($_FILES["foto"]["name"]);
+        $count = min(5, count($_FILES["foto"]["name"]));
         for ($i = 0; $i < $count; $i++) {
+            if (($_FILES["foto"]["error"][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                continue;
+            }
             $name = $_FILES["foto"]["name"][$i];
             $tmp = $_FILES["foto"]["tmp_name"][$i];
-            $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            $size = $_FILES["foto"]["size"][$i] ?? 0;
 
-            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'])) {
-                echo "<script>alert('Format foto beranda tidak didukung!');</script>";
+            [$ok, $info] = validate_uploaded_image($tmp, $name, $size);
+            if (!$ok) {
+                echo "<script>alert(" . json_encode($info) . ");</script>";
                 return 0;
             }
 
-            $safe_name = 'index_' . bin2hex(random_bytes(8)) . '.' . $ext;
+            $safe_name = 'index_' . bin2hex(random_bytes(8)) . '.' . $info;
             if (move_uploaded_file($tmp, $targetDir . $safe_name)) {
                 $namaFoto[] = $safe_name;
             }
@@ -870,12 +1000,16 @@ function ubah_guru($data)
     }
 
     $nama_clean = ucwords(strtolower($nama));
-    $stmt = mysqli_prepare($conn, "UPDATE guru_pembina SET nip = ?, nama_guru = ?, email = ? WHERE id_guru = ?");
-    mysqli_stmt_bind_param($stmt, "sssi", $nip, $nama_clean, $email, $id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-
-    return mysqli_errno($conn) === 0 ? 1 : 0;
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE guru_pembina SET nip = ?, nama_guru = ?, email = ? WHERE id_guru = ?");
+        mysqli_stmt_bind_param($stmt, "sssi", $nip, $nama_clean, $email, $id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+        return 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('ubah_guru error: ' . $e->getMessage());
+        return 0;
+    }
 }
 
 /**
@@ -901,7 +1035,7 @@ function ubah_siswa($data)
     $nama_orang_tua = trim($data["nama_orang_tua"] ?? "");
     $nomor_whatsapp = trim($data["nomor_whatsapp"] ?? "");
 
-    if ($id <= 0 || empty($nis) || empty($nama)) {
+    if ($id <= 0 || $kelas <= 0 || $jurusan <= 0 || empty($nis) || empty($nama)) {
         return 0;
     }
 
@@ -916,31 +1050,36 @@ function ubah_siswa($data)
     }
 
     $nama_clean = ucwords(strtolower($nama));
-    $stmt = mysqli_prepare($conn, "UPDATE siswa SET id_kelas = ?, id_jurusan = ?, nis = ?, nama_siswa = ?, email = ?, foto = ? WHERE id_siswa = ?");
-    mysqli_stmt_bind_param($stmt, "iissssi", $kelas, $jurusan, $nis, $nama_clean, $email, $foto, $id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE siswa SET id_kelas = ?, id_jurusan = ?, nis = ?, nama_siswa = ?, email = ?, foto = ? WHERE id_siswa = ?");
+        mysqli_stmt_bind_param($stmt, "iissssi", $kelas, $jurusan, $nis, $nama_clean, $email, $foto, $id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
 
-    // Update / insert data orang tua
-    $cek_ortu = query("SELECT id_orangtua FROM orang_tua WHERE id_siswa = $id");
-    $wali_clean = ucwords(strtolower($nama_orang_tua));
-    if (empty($cek_ortu)) {
-        $stmt_o = mysqli_prepare($conn, "INSERT INTO orang_tua (id_siswa, nama_orang_tua, nomor_whatsapp) VALUES (?, ?, ?)");
-        mysqli_stmt_bind_param($stmt_o, "iss", $id, $wali_clean, $nomor_whatsapp);
-        mysqli_stmt_execute($stmt_o);
-        mysqli_stmt_close($stmt_o);
-    } else {
-        $stmt_o = mysqli_prepare($conn, "UPDATE orang_tua SET nama_orang_tua = ?, nomor_whatsapp = ? WHERE id_siswa = ?");
-        mysqli_stmt_bind_param($stmt_o, "ssi", $wali_clean, $nomor_whatsapp, $id);
-        mysqli_stmt_execute($stmt_o);
-        mysqli_stmt_close($stmt_o);
+        // Update / insert data orang tua
+        $cek_ortu = query("SELECT id_orang_tua FROM orang_tua WHERE id_siswa = $id");
+        $wali_clean = ucwords(strtolower($nama_orang_tua));
+        if (empty($cek_ortu)) {
+            $stmt_o = mysqli_prepare($conn, "INSERT INTO orang_tua (id_siswa, nama_orang_tua, nomor_whatsapp) VALUES (?, ?, ?)");
+            mysqli_stmt_bind_param($stmt_o, "iss", $id, $wali_clean, $nomor_whatsapp);
+            mysqli_stmt_execute($stmt_o);
+            mysqli_stmt_close($stmt_o);
+        } else {
+            $stmt_o = mysqli_prepare($conn, "UPDATE orang_tua SET nama_orang_tua = ?, nomor_whatsapp = ? WHERE id_siswa = ?");
+            mysqli_stmt_bind_param($stmt_o, "ssi", $wali_clean, $nomor_whatsapp, $id);
+            mysqli_stmt_execute($stmt_o);
+            mysqli_stmt_close($stmt_o);
+        }
+
+        return 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('ubah_siswa error: ' . $e->getMessage());
+        return 0;
     }
-
-    return mysqli_errno($conn) === 0 ? 1 : 0;
 }
 
 /**
- * Ubah password pengguna sendiri
+ * Ubah password pengguna
  */
 function ubah_password($data, $id)
 {
@@ -966,7 +1105,11 @@ function ubah_password($data, $id)
         return 0;
     }
 
-    $is_guru = (strlen($username) === 16 || strlen($username) === 18);
+    if (isset($_SESSION["admin"])) {
+        $is_guru = (strlen($username) === 16 || strlen($username) === 18);
+    } else {
+        $is_guru = !empty($_SESSION["nip"]) && empty($_SESSION["id_siswa"]);
+    }
     $table = $is_guru ? "guru_pembina" : "siswa";
     $id_col = $is_guru ? "id_guru" : "id_siswa";
 
@@ -1012,12 +1155,16 @@ function ubah_email($data, $id)
         return 0;
     }
 
-    $stmt = mysqli_prepare($conn, "UPDATE siswa SET `email` = ? WHERE id_siswa = ?");
-    mysqli_stmt_bind_param($stmt, "si", $email_baru, $id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-
-    return mysqli_errno($conn) === 0 ? 1 : 0;
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE siswa SET `email` = ? WHERE id_siswa = ?");
+        mysqli_stmt_bind_param($stmt, "si", $email_baru, $id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+        return 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('ubah_email error: ' . $e->getMessage());
+        return 0;
+    }
 }
 
 /**
@@ -1040,12 +1187,16 @@ function ubah_foto($data, $id)
         return 0;
     }
 
-    $stmt = mysqli_prepare($conn, "UPDATE siswa SET `foto` = ? WHERE id_siswa = ?");
-    mysqli_stmt_bind_param($stmt, "si", $foto, $id);
-    mysqli_stmt_execute($stmt);
-    mysqli_stmt_close($stmt);
-
-    return mysqli_errno($conn) === 0 ? 1 : 0;
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE siswa SET `foto` = ? WHERE id_siswa = ?");
+        mysqli_stmt_bind_param($stmt, "si", $foto, $id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+        return 1;
+    } catch (mysqli_sql_exception $e) {
+        error_log('ubah_foto error: ' . $e->getMessage());
+        return 0;
+    }
 }
 
 /**
@@ -1068,14 +1219,14 @@ function tambah_prestasi($data, $id)
         return 0;
     }
 
+    $p_row = query("SELECT poin_prestasi FROM ket_prestasi WHERE id_prestasi = $prestasi");
+    if (empty($p_row)) return 0;
+    $poin_bertambah = intval($p_row[0]["poin_prestasi"]);
+
     $bukti = upload_doc();
     if (!$bukti) {
         return 0;
     }
-
-    $p_row = query("SELECT poin_prestasi FROM ket_prestasi WHERE id_prestasi = $prestasi");
-    if (empty($p_row)) return 0;
-    $poin_bertambah = intval($p_row[0]["poin_prestasi"]);
 
     $stmt_ins = mysqli_prepare($conn, "INSERT INTO prestasi_siswa (`id_siswa`, `id_prestasi`, `poin_bertambah`, `tgl_prestasi`, `bukti`) VALUES (?, ?, ?, ?, ?)");
     mysqli_stmt_bind_param($stmt_ins, "iiiss", $id, $prestasi, $poin_bertambah, $tgl_lomba, $bukti);
@@ -1266,6 +1417,25 @@ function upload_doc()
     if ($ukuranFile > 10 * 1024 * 1024) {
         echo "<script>alert('Ukuran file dokumen maksimal 10MB!');</script>";
         return false;
+    }
+
+    if (function_exists('finfo_open')) {
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($finfo, $tmpName);
+        finfo_close($finfo);
+        $allowed_mimes = [
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/zip',
+            'application/octet-stream',
+            'image/jpeg',
+            'image/png',
+        ];
+        if (!in_array($mime, $allowed_mimes, true)) {
+            echo "<script>alert('Format MIME dokumen tidak valid!');</script>";
+            return false;
+        }
     }
 
     $namaFileBaru = bin2hex(random_bytes(16)) . '.' . $ekstensiDok;

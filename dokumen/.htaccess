@@ -1,0 +1,10 @@
+Options -Indexes
+
+# Nonaktifkan eksekusi skrip PHP di folder upload dokumen
+<FilesMatch "\.(php|phtml|php[3-8]|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>

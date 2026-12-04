@@ -2,7 +2,8 @@
 session_start();
 require '../php/functions.php';
 
-if (!can_view_guru()) {
+if (!isset($_SESSION["login"]) || !can_view_guru()) {
+    http_response_code(403);
     exit;
 }
 

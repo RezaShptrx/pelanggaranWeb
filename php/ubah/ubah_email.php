@@ -34,5 +34,9 @@ if (isset($_POST["ganti_email"])) {
             document.location.href = '../halaman_siswa.php';
         </script>";
     }
+    exit;
 }
+
+header("Location: ../halaman_siswa.php");
+exit;
 ?>

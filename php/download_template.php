@@ -16,7 +16,7 @@ if ($type === 'siswa') {
     }
     $data = [
         ['ID Kelas', 'Kode Jurusan', 'NIS', 'Nama Siswa', 'Email', 'Role', 'Nama Orang Tua', 'Nomor WA'],
-        ['1', 'RPL', '12345678', 'Contoh Siswa', 'siswa@contoh.com', 'siswa', 'Contoh Orang Tua', '081234567890']
+        ['1', 'RPL-1', '12345', 'Contoh Siswa', 'siswa@contoh.com', 'siswa', 'Contoh Orang Tua', '081234567890']
     ];
     $filename = 'Template_Import_Siswa.xlsx';
 } elseif ($type === 'guru') {

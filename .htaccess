@@ -1,0 +1,20 @@
+Options -Indexes
+
+# Blokir akses langsung ke file sensitif, SQL dump, konfigurasi, dan repositori
+<FilesMatch "^\.(env|git|htaccess)">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(sql|md|log|bak|tmp|zip|ps1|json|lock|txt)$">
+    Require all denied
+</FilesMatch>
+
+# Blokir akses ke direktori internal/scratch
+RedirectMatch 403 ^/(\.git|scratch|graphify-out)/.*$
+
+# Header keamanan dasar
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

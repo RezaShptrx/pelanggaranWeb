@@ -3,11 +3,12 @@
 # Hanya melacak source code web aplikasi. Mengabaikan file sistem, cache, dan upload.
 # ==============================================================================
 
-# Direktori Upload & Media Pengguna (Hanya pertahankan .gitkeep)
+# Direktori Upload & Media Pengguna (Hanya pertahankan .gitkeep dan .htaccess)
 foto_siswa/*
 !foto_siswa/.gitkeep
 dokumen/*
 !dokumen/.gitkeep
+!dokumen/.htaccess
 
 # File Sistem Operasi & Direktori Metadata
 .DS_Store

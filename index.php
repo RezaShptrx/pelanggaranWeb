@@ -89,8 +89,9 @@ if (isset($_POST["ubah_fotoIndex"])) {
 
 // Handler Fallback jika ubah_foto dipanggil
 if (isset($_POST["ubah_foto"])) {
-    if (isset($_FILES) && function_exists('ubah_foto')) {
-        ubah_foto($_FILES);
+    $uid = !empty($_SESSION["id_siswa"]) ? intval($_SESSION["id_siswa"]) : intval($_SESSION["id"] ?? 0);
+    if ($uid > 0 && isset($_FILES) && function_exists('ubah_foto')) {
+        ubah_foto($_FILES, $uid);
     }
 }
 
@@ -99,7 +100,10 @@ $carousel = $carousel_q ? $carousel_q->fetch_assoc() : null;
 
 $foto_index_q = mysqli_query($conn, "SELECT * FROM komponen WHERE nama_komponen = 'foto_index'");
 $foto_index = $foto_index_q ? $foto_index_q->fetch_assoc() : null;
-$slider_items = !empty($foto_index["isi_komponen"]) ? array_filter(array_map('trim', explode(',', $foto_index["isi_komponen"]))) : [];
+$raw_slider_items = !empty($foto_index["isi_komponen"]) ? array_filter(array_map('trim', explode(',', $foto_index["isi_komponen"]))) : [];
+$slider_items = array_values(array_filter($raw_slider_items, function ($img) {
+    return is_file(__DIR__ . '/img/' . basename($img));
+}));
 ?>
 <!DOCTYPE html>
 <html lang="id" class="h-full">
@@ -454,9 +458,9 @@ $slider_items = !empty($foto_index["isi_komponen"]) ? array_filter(array_map('tr
                         <label for="pw_baru" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
                             Password Baru <span class="text-red-500">*</span>
                         </label>
-                        <input type="password" id="pw_baru" name="pw_baru" required autocomplete="off" 
+                        <input type="password" id="pw_baru" name="pw_baru" required minlength="6" autocomplete="off" 
                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-medium" 
-                               placeholder="Minimal 8 karakter baru">
+                               placeholder="Minimal 6 karakter baru">
                     </div>
 
                     <div>

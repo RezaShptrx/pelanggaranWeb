@@ -30,22 +30,31 @@ if (isset($_POST["upload"])) {
                     // Skip header row
                     if ($index === 0) continue;
 
-                    if(empty($row[0]) && empty($row[1])) continue;
+                    if (empty($row[0]) && empty($row[1])) continue;
 
-                    $jenis_plgr = htmlspecialchars(strtolower($row[0]));
-                    $det_plgr = htmlspecialchars(ucfirst($row[1]));
-                    $poin_plgr = htmlspecialchars($row[2]);
-                    
-                    if(empty($jenis_plgr) || empty($det_plgr)) {
+                    $jenis_plgr = strtolower(trim((string)($row[0] ?? '')));
+                    $det_plgr = ucfirst(trim((string)($row[1] ?? '')));
+                    $poin_plgr = intval($row[2] ?? 0);
+
+                    if (empty($jenis_plgr) || empty($det_plgr) || $poin_plgr <= 0) {
                         $gagal++;
                         continue;
                     }
 
-                    $query = "INSERT INTO ket_pelanggaran (`jenis_pelanggaran`, `det_pelanggaran`, `poin_pelanggaran`) VALUES ('$jenis_plgr', '$det_plgr', '$poin_plgr')";
-                    
-                    if(mysqli_query($conn, $query)) {
-                        $berhasil++;
-                    } else {
+                    try {
+                        $stmt_ins = mysqli_prepare($conn, "INSERT INTO ket_pelanggaran (`jenis_pelanggaran`, `det_pelanggaran`, `poin_pelanggaran`) VALUES (?, ?, ?)");
+                        mysqli_stmt_bind_param($stmt_ins, "ssi", $jenis_plgr, $det_plgr, $poin_plgr);
+                        mysqli_stmt_execute($stmt_ins);
+                        $ok = mysqli_stmt_affected_rows($stmt_ins) > 0;
+                        mysqli_stmt_close($stmt_ins);
+
+                        if ($ok) {
+                            $berhasil++;
+                        } else {
+                            $gagal++;
+                        }
+                    } catch (mysqli_sql_exception $e) {
+                        error_log('import_plgr error: ' . $e->getMessage());
                         $gagal++;
                     }
                 }
@@ -57,7 +66,7 @@ if (isset($_POST["upload"])) {
             } else {
                 $error = \Shuchkin\SimpleXLSX::parseError();
                 echo "<script>
-                      alert('Gagal membaca file Excel: $error');
+                      alert(" . json_encode('Gagal membaca file Excel: ' . $error) . ");
                       document.location.href = './ktnpelanggaran.php';
                       </script>";
             }

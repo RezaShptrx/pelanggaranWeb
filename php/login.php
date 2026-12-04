@@ -2,8 +2,10 @@
 session_start();
 require 'functions.php';
 
+$is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? 80) == 443);
+
 // Auto-login via cookie guru
-if (isset($_COOKIE["gk"]) && isset($_COOKIE["gu"])) {
+if (!isset($_SESSION["login"]) && isset($_COOKIE["gk"]) && isset($_COOKIE["gu"])) {
     $gk = intval($_COOKIE["gk"]);
     $gu = $_COOKIE["gu"];
 
@@ -15,21 +17,27 @@ if (isset($_COOKIE["gk"]) && isset($_COOKIE["gu"])) {
         $result = $res ? mysqli_fetch_assoc($res) : null;
         mysqli_stmt_close($stmt);
 
-        if ($result && $gu === hash('gost', $result["nip"])) {
+        if ($result && verify_remember_token($result["id_guru"], $result["nip"], $gu)) {
             $role_db = strtolower(trim($result["role"]));
+            session_regenerate_id(true);
             $_SESSION["login"] = true;
-            $_SESSION[$role_db] = true;
+            if ($role_db === "admin") {
+                $_SESSION["admin"] = true;
+                $_SESSION["admgr"] = true;
+            } else {
+                $_SESSION["guru"] = true;
+            }
             $_SESSION["id"] = $result["id_guru"];
             $_SESSION["nip"] = $result["nip"];
             $_SESSION["nama"] = $result["nama_guru"];
-            header("Location: ./login.php");
+            header("Location: ./../index.php");
             exit;
         }
     }
 }
 
 // Auto-login via cookie siswa
-if (isset($_COOKIE["sk"]) && isset($_COOKIE["su"])) {
+if (!isset($_SESSION["login"]) && isset($_COOKIE["sk"]) && isset($_COOKIE["su"])) {
     $sk = intval($_COOKIE["sk"]);
     $su = $_COOKIE["su"];
 
@@ -41,15 +49,29 @@ if (isset($_COOKIE["sk"]) && isset($_COOKIE["su"])) {
         $result = $res ? mysqli_fetch_assoc($res) : null;
         mysqli_stmt_close($stmt);
 
-        if ($result && $su === hash('gost', $result["nis"])) {
+        if ($result && verify_remember_token($result["id_siswa"], $result["nis"], $su)) {
             $role_db = strtolower(trim($result["role"]));
+            session_regenerate_id(true);
             $_SESSION["login"] = true;
-            $_SESSION[$role_db] = true;
+            if ($role_db === "admin") {
+                $_SESSION["admin"] = true;
+                $_SESSION["admsis"] = true;
+            } elseif ($role_db === "osis") {
+                $_SESSION["osis"] = true;
+            } elseif ($role_db === "k3") {
+                $_SESSION["k3"] = true;
+            } else {
+                $_SESSION["siswa"] = true;
+            }
             $_SESSION["id_siswa"] = $result["id_siswa"];
             $_SESSION["nis"] = $result["nis"];
             $_SESSION["id"] = $result["id_siswa"];
             $_SESSION["nama"] = $result["nama_siswa"];
-            header("Location: ./login.php");
+            if (isset($_SESSION["siswa"])) {
+                header("Location: ./halaman_siswa.php");
+            } else {
+                header("Location: ./../index.php");
+            }
             exit;
         }
     }
@@ -90,6 +112,7 @@ if (isset($_POST["login"])) {
                     mysqli_stmt_close($upd_stmt);
                 }
 
+                session_regenerate_id(true);
                 $role_lower = strtolower(trim($result["role"]));
                 $_SESSION["login"] = true;
                 $_SESSION["id"] = $result["id_guru"];
@@ -108,8 +131,9 @@ if (isset($_POST["login"])) {
                 $nama_user = $result["nama_guru"];
 
                 if (isset($_POST["remember"])) {
-                    setcookie('gk', (string)$result["id_guru"], ['expires' => time() + 60 * 30, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
-                    setcookie('gu', hash('gost', $username), ['expires' => time() + 60 * 30, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+                    $token = make_remember_token($result["id_guru"], $result["nip"]);
+                    setcookie('gk', (string)$result["id_guru"], ['expires' => time() + 60 * 30, 'path' => '/', 'secure' => $is_https, 'httponly' => true, 'samesite' => 'Lax']);
+                    setcookie('gu', $token, ['expires' => time() + 60 * 30, 'path' => '/', 'secure' => $is_https, 'httponly' => true, 'samesite' => 'Lax']);
                 }
 
                 $log_stmt = mysqli_prepare($conn, "INSERT INTO `user_log` (`ip_user`, `username`, `nama_user`, `role`) VALUES (?, ?, ?, ?)");
@@ -155,6 +179,7 @@ if (isset($_POST["login"])) {
                 $role_lower = strtolower(trim($result["role"]));
                 $nama_user = $result["nama_siswa"];
 
+                session_regenerate_id(true);
                 $_SESSION["login"] = true;
                 $_SESSION["nis"] = $result["nis"];
                 $_SESSION["nama"] = $result["nama_siswa"];
@@ -173,8 +198,9 @@ if (isset($_POST["login"])) {
                 }
 
                 if (isset($_POST["remember"])) {
-                    setcookie('sk', (string)$id_siswa, ['expires' => time() + 60 * 30, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
-                    setcookie('su', hash('gost', $username), ['expires' => time() + 60 * 30, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
+                    $token = make_remember_token($id_siswa, $result["nis"]);
+                    setcookie('sk', (string)$id_siswa, ['expires' => time() + 60 * 30, 'path' => '/', 'secure' => $is_https, 'httponly' => true, 'samesite' => 'Lax']);
+                    setcookie('su', $token, ['expires' => time() + 60 * 30, 'path' => '/', 'secure' => $is_https, 'httponly' => true, 'samesite' => 'Lax']);
                 }
 
                 $log_stmt = mysqli_prepare($conn, "INSERT INTO `user_log` (`ip_user`, `username`, `nama_user`, `role`) VALUES (?, ?, ?, ?)");

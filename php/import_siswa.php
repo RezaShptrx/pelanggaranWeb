@@ -29,59 +29,89 @@ if (isset($_POST["upload"])) {
                 foreach ($rows as $index => $row) {
                     // Skip header row
                     if ($index === 0) continue;
-                    
-                    // Cek jika baris kosong
-                    if(empty($row[0]) && empty($row[1]) && empty($row[2])) continue;
 
-                    $kelas = $row[0];
-                    $kode_jurusan = htmlspecialchars($row[1]);
-                    $nis = htmlspecialchars($row[2]);
-                    $nama = htmlspecialchars(ucwords($row[3]));
-                    $email = htmlspecialchars($row[4]);
-                    $role = htmlspecialchars(strtolower($row[5]));
-                    $nama_orang_tua = isset($row[6]) ? htmlspecialchars(ucwords($row[6])) : '';
-                    $nomor_whatsapp = isset($row[7]) ? htmlspecialchars($row[7]) : '';
-                    
+                    // Cek jika baris kosong
+                    if (empty($row[0]) && empty($row[1]) && empty($row[2])) continue;
+
+                    $kelas = intval($row[0] ?? 0);
+                    $kode_jurusan = strtoupper(trim((string)($row[1] ?? '')));
+                    $nis = trim((string)($row[2] ?? ''));
+                    $nama = ucwords(strtolower(trim((string)($row[3] ?? ''))));
+                    $email = trim((string)($row[4] ?? ''));
+                    $role_raw = strtolower(trim((string)($row[5] ?? 'siswa')));
+                    $role = in_array($role_raw, ['siswa', 'osis', 'k3'], true) ? $role_raw : 'siswa';
+                    $nama_orang_tua = isset($row[6]) ? ucwords(strtolower(trim((string)$row[6]))) : '';
+                    $nomor_whatsapp = isset($row[7]) ? trim((string)$row[7]) : '';
+
                     // Validasi minimal
-                    if(empty($nis) || empty($nama) || empty($kode_jurusan) || empty($kelas)) {
+                    if ($kelas <= 0 || empty($nis) || empty($nama) || empty($kode_jurusan)) {
                         $gagal++;
                         continue;
                     }
 
-                    // Cari id_jurusan berdasarkan kode_jurusan dan id_kelas
-                    $cek_jurusan = mysqli_query($conn, "SELECT id_jurusan FROM jurusan WHERE kode_jurusan = '$kode_jurusan' AND id_kelas = '$kelas'");
-                    if (mysqli_num_rows($cek_jurusan) > 0) {
-                        $dt_jurusan = mysqli_fetch_assoc($cek_jurusan);
-                        $jurusan = $dt_jurusan['id_jurusan'];
-                    } else {
-                        // Coba cari tanpa id_kelas jika tidak ketemu
-                        $cek_jurusan2 = mysqli_query($conn, "SELECT id_jurusan FROM jurusan WHERE kode_jurusan = '$kode_jurusan'");
-                        if (mysqli_num_rows($cek_jurusan2) > 0) {
-                            $dt_jurusan2 = mysqli_fetch_assoc($cek_jurusan2);
-                            $jurusan = $dt_jurusan2['id_jurusan'];
+                    try {
+                        // Cari id_jurusan berdasarkan kode_jurusan dan id_kelas
+                        $stmt_jur = mysqli_prepare($conn, "SELECT id_jurusan FROM jurusan WHERE kode_jurusan = ? AND id_kelas = ? LIMIT 1");
+                        mysqli_stmt_bind_param($stmt_jur, "si", $kode_jurusan, $kelas);
+                        mysqli_stmt_execute($stmt_jur);
+                        $res_jur = mysqli_stmt_get_result($stmt_jur);
+                        $dt_jur = $res_jur ? mysqli_fetch_assoc($res_jur) : null;
+                        mysqli_stmt_close($stmt_jur);
+
+                        if ($dt_jur) {
+                            $jurusan = intval($dt_jur['id_jurusan']);
+                        } else {
+                            // Fallback cari tanpa id_kelas
+                            $stmt_jur2 = mysqli_prepare($conn, "SELECT id_jurusan FROM jurusan WHERE kode_jurusan = ? LIMIT 1");
+                            mysqli_stmt_bind_param($stmt_jur2, "s", $kode_jurusan);
+                            mysqli_stmt_execute($stmt_jur2);
+                            $res_jur2 = mysqli_stmt_get_result($stmt_jur2);
+                            $dt_jur2 = $res_jur2 ? mysqli_fetch_assoc($res_jur2) : null;
+                            mysqli_stmt_close($stmt_jur2);
+
+                            if ($dt_jur2) {
+                                $jurusan = intval($dt_jur2['id_jurusan']);
+                            } else {
+                                $gagal++;
+                                continue;
+                            }
+                        }
+
+                        // Cek NIS sudah ada atau belum
+                        $stmt_nis = mysqli_prepare($conn, "SELECT id_siswa FROM siswa WHERE nis = ? LIMIT 1");
+                        mysqli_stmt_bind_param($stmt_nis, "s", $nis);
+                        mysqli_stmt_execute($stmt_nis);
+                        $res_nis = mysqli_stmt_get_result($stmt_nis);
+                        $exists = $res_nis && mysqli_num_rows($res_nis) > 0;
+                        mysqli_stmt_close($stmt_nis);
+
+                        if ($exists) {
+                            $gagal++;
+                            continue;
+                        }
+
+                        $default_poin = 10;
+                        $hashed_pw = password_hash($nis, PASSWORD_DEFAULT);
+                        $stmt_ins = mysqli_prepare($conn, "INSERT INTO siswa (`id_kelas`, `id_jurusan`, `nis`, `nama_siswa`, `email`, `jmlh_poin`, `role`, `foto`, `password`) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)");
+                        mysqli_stmt_bind_param($stmt_ins, "iisssiss", $kelas, $jurusan, $nis, $nama, $email, $default_poin, $role, $hashed_pw);
+                        mysqli_stmt_execute($stmt_ins);
+                        $ok = mysqli_stmt_affected_rows($stmt_ins) > 0;
+                        $inserted_id_siswa = mysqli_insert_id($conn);
+                        mysqli_stmt_close($stmt_ins);
+
+                        if ($ok) {
+                            $berhasil++;
+                            if (!empty($nama_orang_tua) || !empty($nomor_whatsapp)) {
+                                $stmt_ortu = mysqli_prepare($conn, "INSERT INTO orang_tua (id_siswa, nama_orang_tua, nomor_whatsapp) VALUES (?, ?, ?)");
+                                mysqli_stmt_bind_param($stmt_ortu, "iss", $inserted_id_siswa, $nama_orang_tua, $nomor_whatsapp);
+                                mysqli_stmt_execute($stmt_ortu);
+                                mysqli_stmt_close($stmt_ortu);
+                            }
                         } else {
                             $gagal++;
-                            continue; // Lewati jika kode jurusan tidak ditemukan
                         }
-                    }
-
-                    // Cek NIS sudah ada atau belum
-                    $cek_nis = mysqli_query($conn, "SELECT * FROM siswa WHERE nis = '$nis'");
-                    if (mysqli_num_rows($cek_nis) > 0) {
-                        $gagal++;
-                        continue; // Lewati jika NIS sudah ada
-                    }
-
-                    $query = "INSERT INTO siswa (`id_kelas`, `id_jurusan`, `nis`, `nama_siswa`, `email`, `jmlh_poin`, `role`, `foto`, `password`) VALUES ('$kelas', '$jurusan', '$nis', '$nama', '$email', '10', '$role', NULL, '$nis')";
-                    
-                    if(mysqli_query($conn, $query)) {
-                        $berhasil++;
-                        $inserted_id_siswa = mysqli_insert_id($conn);
-                        
-                        if(!empty($nama_orang_tua) || !empty($nomor_whatsapp)) {
-                            mysqli_query($conn, "INSERT INTO orang_tua (id_siswa, nama_orang_tua, nomor_whatsapp) VALUES ('$inserted_id_siswa', '$nama_orang_tua', '$nomor_whatsapp')");
-                        }
-                    } else {
+                    } catch (mysqli_sql_exception $e) {
+                        error_log('import_siswa error: ' . $e->getMessage());
                         $gagal++;
                     }
                 }
@@ -93,7 +123,7 @@ if (isset($_POST["upload"])) {
             } else {
                 $error = \Shuchkin\SimpleXLSX::parseError();
                 echo "<script>
-                      alert('Gagal membaca file Excel: $error');
+                      alert(" . json_encode('Gagal membaca file Excel: ' . $error) . ");
                       document.location.href = './siswa.php';
                       </script>";
             }

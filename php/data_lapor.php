@@ -1,5 +1,11 @@
 <?php
+session_start();
 require './functions.php';
+
+if (!isset($_SESSION["login"]) || isset($_SESSION["siswa"])) {
+    http_response_code(403);
+    exit;
+}
 
 if (isset($_POST["kelas"])) {
     $kelas = intval($_POST["kelas"]);

@@ -30,29 +30,46 @@ if (isset($_POST["upload"])) {
                     // Skip header row
                     if ($index === 0) continue;
 
-                    if(empty($row[0]) && empty($row[1])) continue;
+                    if (empty($row[0]) && empty($row[1])) continue;
 
-                    $nip = htmlspecialchars($row[0]);
-                    $nama = htmlspecialchars(ucwords($row[1]));
-                    $email = htmlspecialchars($row[2]);
-                    $role = htmlspecialchars(strtolower($row[3]));
-                    
-                    if(empty($nip) || empty($nama)) {
+                    $nip = trim((string)($row[0] ?? ''));
+                    $nama = ucwords(strtolower(trim((string)($row[1] ?? ''))));
+                    $email = trim((string)($row[2] ?? ''));
+                    $role_raw = strtolower(trim((string)($row[3] ?? 'guru')));
+                    $role = ($role_raw === 'admin') ? 'admin' : 'Guru';
+
+                    if (empty($nip) || empty($nama)) {
                         $gagal++;
                         continue;
                     }
 
-                    $cek_nip = mysqli_query($conn, "SELECT * FROM guru_pembina WHERE nip = '$nip'");
-                    if (mysqli_num_rows($cek_nip) > 0) {
-                        $gagal++;
-                        continue; 
-                    }
+                    try {
+                        $stmt_cek = mysqli_prepare($conn, "SELECT id_guru FROM guru_pembina WHERE nip = ?");
+                        mysqli_stmt_bind_param($stmt_cek, "s", $nip);
+                        mysqli_stmt_execute($stmt_cek);
+                        $res_cek = mysqli_stmt_get_result($stmt_cek);
+                        $exists = $res_cek && mysqli_num_rows($res_cek) > 0;
+                        mysqli_stmt_close($stmt_cek);
 
-                    $query = "INSERT INTO guru_pembina (`nip`, `nama_guru`, `email`, `role`, `password`) VALUES ('$nip', '$nama', '$email', '$role', '$nip')";
-                    
-                    if(mysqli_query($conn, $query)) {
-                        $berhasil++;
-                    } else {
+                        if ($exists) {
+                            $gagal++;
+                            continue;
+                        }
+
+                        $hashed_pw = password_hash($nip, PASSWORD_DEFAULT);
+                        $stmt_ins = mysqli_prepare($conn, "INSERT INTO guru_pembina (`nip`, `nama_guru`, `email`, `role`, `password`) VALUES (?, ?, ?, ?, ?)");
+                        mysqli_stmt_bind_param($stmt_ins, "sssss", $nip, $nama, $email, $role, $hashed_pw);
+                        mysqli_stmt_execute($stmt_ins);
+                        $ok = mysqli_stmt_affected_rows($stmt_ins) > 0;
+                        mysqli_stmt_close($stmt_ins);
+
+                        if ($ok) {
+                            $berhasil++;
+                        } else {
+                            $gagal++;
+                        }
+                    } catch (mysqli_sql_exception $e) {
+                        error_log('import_guru error: ' . $e->getMessage());
                         $gagal++;
                     }
                 }
@@ -64,7 +81,7 @@ if (isset($_POST["upload"])) {
             } else {
                 $error = \Shuchkin\SimpleXLSX::parseError();
                 echo "<script>
-                      alert('Gagal membaca file Excel: $error');
+                      alert(" . json_encode('Gagal membaca file Excel: ' . $error) . ");
                       document.location.href = './guru.php';
                       </script>";
             }

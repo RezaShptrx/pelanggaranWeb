@@ -349,8 +349,8 @@ if (isset($_POST["tambah_prestasi"])) {
                                     <div class="mb-2">
                                         <ul class="space-y-1">
                                             <?php
-                                            $id_plgr = $plgr["id_pelanggaran"];
-                                            $pelanggaran = query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran in ($id_plgr)");
+                                            $clean_ids = preg_replace('/[^0-9,]/', '', (string)$plgr["id_pelanggaran"]);
+                                            $pelanggaran = !empty($clean_ids) ? query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran IN ($clean_ids)") : [];
                                             foreach ($pelanggaran as $det_plgr) :
                                             ?>
                                                 <li class="text-xs font-medium text-slate-800 flex items-start gap-1.5">
@@ -362,11 +362,12 @@ if (isset($_POST["tambah_prestasi"])) {
                                     </div>
 
                                     <?php
-                                    if (strlen($plgr["id_pelapor"]) === 5) {
-                                        $pelapor_q = mysqli_query($conn, "SELECT nama_siswa FROM siswa WHERE nis =" . intval($plgr["id_pelapor"]));
+                                    $id_pelapor_esc = mysqli_real_escape_string($conn, (string)$plgr["id_pelapor"]);
+                                    if (strlen((string)$plgr["id_pelapor"]) === 5) {
+                                        $pelapor_q = mysqli_query($conn, "SELECT nama_siswa FROM siswa WHERE nis = '$id_pelapor_esc'");
                                         $pelapor = ($pelapor_q && $row = $pelapor_q->fetch_assoc()) ? $row["nama_siswa"] : "-";
                                     } else {
-                                        $pelapor_q = mysqli_query($conn, "SELECT nama_guru FROM guru_pembina WHERE nip =" . intval($plgr["id_pelapor"]));
+                                        $pelapor_q = mysqli_query($conn, "SELECT nama_guru FROM guru_pembina WHERE nip = '$id_pelapor_esc'");
                                         $pelapor = ($pelapor_q && $row = $pelapor_q->fetch_assoc()) ? $row["nama_guru"] : "-";
                                     }
                                     ?>

@@ -152,13 +152,14 @@ $html = '
 $nomor = 1;
 foreach ($plgr_siswa as $plgr) {
     // Get student name
-    $id_pelanggar = $plgr["id_pelanggar"];
+    $id_pelanggar = intval($plgr["id_pelanggar"]);
     $nama_query = mysqli_query($conn, "SELECT nama_siswa FROM siswa WHERE id_siswa = $id_pelanggar");
-    $nama = $nama_query ? $nama_query->fetch_assoc()["nama_siswa"] : "Tidak diketahui";
+    $nama_row = $nama_query ? $nama_query->fetch_assoc() : null;
+    $nama = $nama_row ? $nama_row["nama_siswa"] : "Tidak diketahui";
     
     // Get violations
-    $id_pelanggaran = $plgr["id_pelanggaran"];
-    $pelanggaran = query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran in ($id_pelanggaran)");
+    $clean_ids = preg_replace('/[^0-9,]/', '', (string)$plgr["id_pelanggaran"]);
+    $pelanggaran = !empty($clean_ids) ? query("SELECT det_pelanggaran FROM ket_pelanggaran WHERE id_pelanggaran IN ($clean_ids)") : [];
     
     $plgr_list = "<ul>";
     foreach ($pelanggaran as $data) {
@@ -167,13 +168,16 @@ foreach ($plgr_siswa as $plgr) {
     $plgr_list .= "</ul>";
     
     // Get reporter
-    $id_pelapor = $plgr["id_pelapor"];
+    $id_pelapor = trim((string)$plgr["id_pelapor"]);
+    $id_pelapor_esc = mysqli_real_escape_string($conn, $id_pelapor);
     if (strlen($id_pelapor) === 5) {
-        $pelapor_query = mysqli_query($conn, "SELECT nama_siswa FROM siswa WHERE nis = $id_pelapor");
-        $pelapor = $pelapor_query ? $pelapor_query->fetch_assoc()["nama_siswa"] : "Tidak diketahui";
+        $pelapor_query = mysqli_query($conn, "SELECT nama_siswa FROM siswa WHERE nis = '$id_pelapor_esc'");
+        $pelapor_row = $pelapor_query ? $pelapor_query->fetch_assoc() : null;
+        $pelapor = $pelapor_row ? $pelapor_row["nama_siswa"] : "Tidak diketahui";
     } else {
-        $pelapor_query = mysqli_query($conn, "SELECT nama_guru FROM guru_pembina WHERE nip = $id_pelapor");
-        $pelapor = $pelapor_query ? $pelapor_query->fetch_assoc()["nama_guru"] : "Tidak diketahui";
+        $pelapor_query = mysqli_query($conn, "SELECT nama_guru FROM guru_pembina WHERE nip = '$id_pelapor_esc'");
+        $pelapor_row = $pelapor_query ? $pelapor_query->fetch_assoc() : null;
+        $pelapor = $pelapor_row ? $pelapor_row["nama_guru"] : "Tidak diketahui";
     }
     
     $html .= '<tr>
@@ -181,7 +185,7 @@ foreach ($plgr_siswa as $plgr) {
         <td class="col-tgl">' . $tanggal_format . '</td>
         <td class="col-nama">' . htmlspecialchars($nama) . '</td>
         <td class="col-plgr">' . $plgr_list . '</td>
-        <td class="col-poin">-' . $plgr["poin_berkurang"] . '</td>
+        <td class="col-poin">-' . intval($plgr["poin_berkurang"]) . '</td>
         <td class="col-petugas">' . htmlspecialchars($pelapor) . '</td>
     </tr>';
 }
@@ -197,7 +201,7 @@ $html .= '
 // Setup dompdf
 $options = new Options();
 $options->set('isHtml5ParserEnabled', true);
-$options->set('isPhpEnabled', true);
+$options->set('isPhpEnabled', false);
 $options->set('defaultFont', 'Arial');
 
 $dompdf = new Dompdf($options);
