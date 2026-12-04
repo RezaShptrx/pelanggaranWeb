@@ -151,39 +151,72 @@ skorkita/
 ## 🚀 Panduan Instalasi & Penggunaan
 
 ### 1. Prasyarat Sistem
-- Web Server (Apache / Nginx / PHP Built-in Server)
-- PHP versi **8.0** atau yang lebih baru
-- Ekstensi PHP aktif: `mysqli`, `fileinfo`, `gd`, `mbstring`
-- MySQL Server versi **5.7+** atau MariaDB **10.3+**
+- Web Server (**Apache 2.4+** dengan `AllowOverride All` & `mod_headers`, **Nginx**, atau PHP Built-in Server untuk pengembangan lokal)
+- **PHP 8.0+** (teruji hingga PHP 8.5)
+- Ekstensi PHP aktif: `mysqli`, `fileinfo`, `gd`, `mbstring`, `dom`, `iconv`, `zip`
+- **MySQL 5.7+** atau **MariaDB 10.3+**
 
 ### 2. Kloning Repositori
 ```bash
-git clone https://github.com/username/skorkita.git
-cd skorkita
+git clone https://github.com/RezaShptrx/pelanggaranWeb.git
+cd pelanggaranWeb
 ```
 
-### 3. Konfigurasi Basis Data
-1. Buka antarmuka manajemen MySQL Anda (phpMyAdmin / HeidiSQL / DBeaver / Terminal).
+### 3. Konfigurasi Lingkungan (`.env`)
+Salin berkas [.env.example](.env.example) menjadi `.env`, lalu sesuaikan nilai konfigurasi:
+```bash
+cp .env.example .env
+```
+Isi `.env` sesuai lingkungan Anda:
+```ini
+APP_ENV=production
+APP_DEBUG=false
+
+# Ganti dengan string acak minimal 32 karakter (untuk tanda tangan cookie Remember Me)
+APP_KEY=ganti_dengan_random_secret_key_minimal_32_karakter_acak
+
+# Koneksi Database MySQL / MariaDB
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=db_skorkita_development
+DB_USER=root
+DB_PASS=password_database_anda
+```
+> Untuk pengembangan lokal, Anda dapat menyetel `APP_ENV=local` dan `APP_DEBUG=true`.
+
+### 4. Konfigurasi & Impor Basis Data
+1. Buka phpMyAdmin, HeidiSQL, DBeaver, atau terminal MySQL.
 2. Buat basis data baru:
    ```sql
-   CREATE DATABASE db_skorkita_development;
+   CREATE DATABASE db_skorkita_development CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
    ```
-3. Impor berkas [db_skorkita_development.sql](db_skorkita_development.sql) ke dalam database yang baru dibuat.
-4. Sesuaikan kredensial koneksi di file [php/functions.php](php/functions.php):
-   ```php
-   // Baris 13-17 php/functions.php
-   $conn = mysqli_connect("localhost", "root", "", "db_skorkita_development");
+3. Impor berkas [db_skorkita_development.sql](db_skorkita_development.sql) ke database tersebut:
+   ```bash
+   mysql -u root -p db_skorkita_development < db_skorkita_development.sql
    ```
 
-### 4. Menjalankan Aplikasi
-Anda dapat menggunakan aplikasi web server lokal seperti **XAMPP**, **Laragon**, atau menjalankan built-in server PHP langsung dari terminal:
-```bash
-php -S localhost:8000
-```
-Buka peramban (browser) dan akses alamat:
-```text
-http://localhost:8000
-```
+### 5. Menjalankan Aplikasi (Lokal & Produksi)
+- **Pengembangan Lokal (XAMPP / Laragon / FlyEnv / Built-in Server):**
+  ```bash
+  php -S localhost:8000
+  ```
+  Akses di peramban: `http://localhost:8000`
+- **Deploy Produksi:**
+  - Pastikan folder `dokumen/`, `foto_siswa/`, dan `img/` memiliki izin tulis (`writable`) oleh web server.
+  - **Apache:** Aturan proteksi `.env`, `.sql`, `php/functions.php`, serta pemblokiran eksekusi PHP di `dokumen/` dan `img/` sudah tersedia di [.htaccess](.htaccess), [php/.htaccess](php/.htaccess), [dokumen/.htaccess](dokumen/.htaccess), dan [img/.htaccess](img/.htaccess). Pastikan `AllowOverride All` aktif pada VirtualHost.
+  - **Nginx:** Blokir akses ke `.env`, `*.sql`, `php/functions.php`, `php/SimpleXLSX*.php`, `php/dompdf/`, dan nonaktifkan eksekusi `.php` di `/dokumen/` serta `/img/` melalui blok `server {}`.
+
+### 6. Panduan Penggunaan Singkat
+1. **Login (`php/login.php`):** Masuk menggunakan **NIP/NUPTK** (16/18 digit untuk Admin/Guru) atau **NIS** (5 digit untuk Siswa/OSIS/K3). Aktifkan *Ingat sesi saya* bila perlu.
+2. **Manajemen Data Master:**
+   - **Administrator** mengelola data guru (`php/guru.php`), siswa (`php/siswa.php`), slider beranda/login (`index.php`), dan fitur **Reset Poin Tahunan** (dengan verifikasi frasa konfirmasi, CSRF, dan kata sandi admin).
+   - Data guru, siswa, dan ketentuan pelanggaran dapat diimpor massal memakai berkas `.xlsx` melalui template resmi di `php/download_template.php`.
+3. **Pencatatan Pelanggaran & Prestasi (`php/lapor.php`):**
+   - Pilih tingkat kelas, jurusan, lalu nama siswa (otomatis via AJAX).
+   - Pada tab **Pelanggaran**, pilih satu atau lebih jenis pelanggaran untuk mengurangi poin siswa otomatis.
+   - Pada tab **Prestasi** (Admin, Guru, K3), pilih capaian prestasi dan unggah bukti (`pdf`, `doc`, `docx`, `jpg`, `png`, maks 10 MB) untuk menambah poin siswa.
+4. **Rekap Laporan & Cetak PDF (`php/laporan.php`):** Filter laporan harian berdasarkan tanggal, pratinjau dokumen, lalu unduh rekap PDF resmi melalui `php/export_pdf.php`.
+5. **Portal Siswa (`php/halaman_siswa.php`):** Siswa dapat memantau saldo poin, riwayat pelanggaran (`php/riwayat_pelanggaran.php`), buku tata tertib (`php/ketentuan_siswa.php`), serta memperbarui email atau kata sandi pribadi.
 
 ---
 
